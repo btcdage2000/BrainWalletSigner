@@ -6,6 +6,56 @@ A minimal, air-gapped Bitcoin transaction signer for manual UTXO workflows.
 
 ---
 
+## 🚀 What's New in BrainWalletSigner v0.2.0 (The "Time Capsule" Update)
+## 🚀 BrainWalletSigner v0.2.0 新功能（“时间胶囊”更新）
+
+This major update introduces the classic Bitcoin smart contract application—CLTV Absolute Time-lock (BIP-65), along with a complete overhaul of underlying cryptographic memory security and script validation rules. 
+本次重大更新引入了比特币原生智能合约的经典应用——CLTV 绝对时间锁（BIP-65），并对底层的密码学内存安全和脚本校验规则进行了全面重构。
+
+### ⏳ 1. New Feature: CLTV Absolute Time-lock (Time Capsule)
+### ⏳ 1. 新增功能：CLTV 绝对时间锁（时间胶囊）
+
+*   **Time-lock Address Generation:** Supports offline generation of `P2WSH` time-lock addresses protected by `OP_CHECKLOCKTIMEVERIFY`, using a public key and a specified future time (or block height). 
+    **时间锁地址生成：** 支持使用公钥和设定的未来时间（或区块高度），离线生成受 `OP_CHECKLOCKTIMEVERIFY` 保护的 `P2WSH` 时间锁地址。
+*   **Delayed Unlocking & Spending:** Natively supports spending time-locked UTXOs during the signing process. By precisely controlling `nSequence` and `nLockTime`, it ensures funds can only be safely extracted after the designated time is reached. 
+    **延时解锁花费：** 在签名时原生支持时间锁 UTXO 的花费。通过对 `nSequence` 和 `nLockTime` 的精确控制，确保资金在设定的时间到达后方可安全提取。
+*   **Visual DateTime Picker:** Built-in visual date and time selector that automatically converts between real-world time, UTC, Unix timestamps, and block heights. 
+    **可视化日期时间组件：** 内置可视化的时间选择器，自动进行现实时间、UTC 时间与 Unix 时间戳或区块高度的无缝换算。
+*   **Automatic Offline Backup:** When generating a time-lock address, a `.txt` backup file containing the `Redeem Script` is automatically saved in the program's directory, preventing permanent fund lockup due to lost scripts. 
+    **自动脱机备份：** 生成时间锁地址时，会在程序同目录下自动生成包含 `Redeem Script (赎回脚本)` 的 `.txt` 备份文件，防止用户因遗失脚本导致资产永久锁死。
+
+### 🛡️ 2. Industrial-grade Security Enhancements
+### 🛡️ 2. 工业级安全加固
+
+*   **Memory Scrubbing:** Integrates low-level `ctypes` operations. After signing is complete, private keys in memory are instantly and manually overwritten with zeros (`0x00`), effectively mitigating memory dump or scraping attacks in offline environments. 
+    **内存碎纸机：** 引入 `ctypes` 底层操作。在完成签名后，私钥将在内存中被瞬间手动覆写清零（`0x00`），有效抵御离线环境下的内存 Dump 或碎片提取攻击。
+*   **Anti-Blind-Signing & Strict Script Validation:** Strictly parses user-input `Redeem Scripts`. During the low-level signing process, it forcibly compares the "public key within the script" against the "private key provided by the user", intercepting immediately if they don't match. This completely eliminates the risk of hackers using malicious scripts for "phishing blind signatures". 
+    **防盲签与脚本强校验：** 严格解析用户输入的 `Redeem Script`。在签名底层强制比对“脚本内的公钥”与“用户输入的私钥”，若不匹配立即拦截，彻底杜绝黑客利用恶意脚本进行“钓鱼盲签”的风险。
+*   **Anti-Change-Trap:** Forcibly verifies that the "receiving address" and "change address" cannot be the same. Integrates strict Bech32 checksum validation; a single incorrect character will trigger a safety interception to prevent funds from being sent to a black hole. 
+    **防找零陷阱：** 强制校验“接收地址”与“找零地址”不能相同；集成严格的 Bech32 Checksum 校验，输错任何一个字符均会安全拦截，防止资产打入黑洞。
+*   **Precise Miner Fee Estimation:** Abolishes rough heuristic estimates. It strictly calculates the weight/volume of `Legacy (148vB)`, `P2WPKH (68vB)`, and `P2WSH-CLTV (112vB)` according to the Bitcoin protocol, ensuring miner fees (`sat/vB`) are flawlessly accurate to prevent stuck transactions. 
+    **精准矿工费估算：** 废除经验估算值，严格按照比特币协议分别计算 `Legacy (148vB)`、`P2WPKH (68vB)` 与 `P2WSH-CLTV (112vB)` 的权重体积，确保矿工费（sat/vB）精确无误，防止交易卡死。
+
+### 💻 3. Geek-level UI / UX Upgrades
+### 💻 3. 极客级 UI / UX 升级
+
+*   **Dual-Tab Layout:** Adopts a clean tabbed interface, perfectly separating [Address Generation] from[Offline Signing] for a more professional and uncluttered look. 
+    **双页选项卡 (Tabs)：** 采用清晰的分页布局，将【地址生成】与【离线签名】完美分离，界面更加清爽专业。
+*   **Anti-Footgun Receipt:** Before generating the raw hex signature, a final confirmation checklist is forcibly popped up, detailing "fund origin tracking, amount sent, change, miner fee, and transaction size." 
+    **防误操作总账单：** 在生成十六进制签名（Raw Hex）前，强制弹出包含“资金归属追踪、转出、找零、手续费、体积”的最终确认清单。
+*   **Transaction Details Ticket:** Upon successful signing, a standalone window with a QR code and transaction receipt pops up, supporting one-click copying of the Hex code. 
+    **交易详情小票：** 签名成功后，弹出独立的二维码与交易回执窗口，支持一键复制 Hex 代码。
+*   **One-Click Zeroing for Standard Transfers:** Supports a one-click reset of the `TX Locktime` to 0, ensuring standard transactions (P2PKH/P2WPKH) take effect immediately. 
+    **普通转账一键归零：** 支持一键将 `TX Locktime` 重置为 0，确保普通交易（P2PKH/P2WPKH）立即生效。
+
+### ⚠️ Important Notices for v0.2.0
+### ⚠️ v0.2.0 重要提示
+
+1.  **Redeem Script is Life:** For time-locked addresses, you must possess BOTH the [Private Key] AND the [Redeem Script] to unlock the funds. Please keep the generated script physically safe offline. 
+    **赎回脚本即生命：** 对于时间锁地址，必须同时拥有【私钥】+【Redeem Script】才能解锁资金。请务必妥善物理保管生成的脚本。
+2.  **MTP Delay Mechanism:** When executing a time-lock unlock, the Bitcoin network follows the **MTP (Median Time Past of the last 11 blocks)** consensus. This time is typically **about 1 hour slower** than real-world time. If the real-world time has passed but broadcasting prompts `non-final (code -26)`, please be patient and wait for the network to mine more blocks. 
+    **MTP 延迟机制：** 在执行时间锁解锁时，比特币网络遵循 **MTP (过去11个区块时间中位数)** 共识。该时间通常比现实时间**慢约 1 小时**。若现实时间已到但广播提示 `non-final (code -26)`，请耐心等待网络出块。
+
 # ⚠️ SECURITY MODEL（安全模型）
 
 **EN**
