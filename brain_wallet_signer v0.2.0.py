@@ -248,10 +248,12 @@ def sign_tx(inputs, outputs, nLockTime_val):
             pre = nVersion + varint(len(inputs))
             for j, ij in enumerate(inputs):
                 prev = bytes.fromhex(ij['txid'])[::-1] + little(ij['vout'], 4)
+                this_input_seq_val = 4294967294 if ij['type'] in ('segwit', 'cltv') else 4294967295
+                this_input_seq = little(this_input_seq_val, 4)
                 if idx == j:
-                    pre += prev + varint(25) + b'v\xa9\x14' + pkh + b'\x88\xac' + little(4294967295, 4)
+                    pre += prev + varint(25) + b'v\xa9\x14' + pkh + b'\x88\xac' + this_input_seq
                 else:
-                    pre += prev + b'\x00' + little(4294967295, 4)
+                    pre += prev + b'\x00' + this_input_seq
             pre += varint(len(outputs)) + outputs_hex + nLockTime + little(1, 4)
             sig = sk.sign_digest_deterministic(hash256(pre), hashfunc=hashlib.sha256, sigencode=util.sigencode_der_canonize) + b'\x01'
             signed_inputs.append({'wit': [], 'scriptSig': varint(len(sig)) + sig + varint(len(pub)) + pub})
@@ -261,11 +263,13 @@ def sign_tx(inputs, outputs, nLockTime_val):
     for i, inp in enumerate(inputs):
         tx += bytes.fromhex(inp['txid'])[::-1] + little(inp['vout'], 4) + varint(len(signed_inputs[i]['scriptSig'])) + signed_inputs[i]['scriptSig'] + little(get_seq(inp['type']), 4)
     tx += varint(len(outputs)) + outputs_hex
-    for i in signed_inputs:
-        if i['wit']:
+    has_witness = any(i['wit'] for i in signed_inputs)
+    if has_witness:
+        for i in signed_inputs:
             tx += varint(len(i['wit']))
             for item in i['wit']:
                 tx += varint(len(item)) + item
+
     return (tx + nLockTime).hex()
 
 class DateTimePicker(tk.Frame):
