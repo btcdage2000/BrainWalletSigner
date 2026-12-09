@@ -1,329 +1,159 @@
-# BTC Offline Signer（比特币离线签名工具）
-@btcdage
+# 比特币离线交易签名工具
+
+**Bitcoin Offline Transaction Signer · BrainWalletSigner · HTML Edition**  
+**当前版本 / Current version: V0.8.17**  
+**作者 / Author: 达哥（[@btcdage](https://github.com/btcdage2000)）**
+
+> **一个 HTML 文件，完成 PSBT 交易核对与离线签名。**  
+> 不查询区块链、不连接广播服务器、不要求安装 Python。私钥只在离线签名设备上使用。
+>
+> **One self-contained HTML file for reviewing and signing PSBT transactions offline.**  
+> No blockchain lookups, no transaction broadcasting, and no Python installation required. Keep your private keys on the offline signing device.
+
+## 📥 下载与运行 / Download & Run
+
+**[下载比特币离线交易签名工具 V0.8.17](./Bitcoin_Offline_Transaction_Signer.html)**
+
+1. 下载仓库中的 `Bitcoin_Offline_Transaction_Signer.html`。
+2. 将文件复制到**可信且已断网**的电脑，使用支持的现代浏览器打开。
+3. 通过文件、文本或可用的二维码方式导入在线设备生成的 PSBT。
+4. 仔细核对收款地址、发送金额、找零、手续费等信息，再输入匹配的 WIF 私钥签名。
+5. 导出已经签名的原始交易 HEX（可保存为 TXT），传回在线设备，由在线钱包或节点核验并广播。
+
+1. Download `Bitcoin_Offline_Transaction_Signer.html` from this repository.
+2. Move it to a **trusted, air-gapped computer** and open it in a compatible modern browser.
+3. Import a PSBT created on the online device using a file, text, or QR transfer where supported.
+4. Verify all transaction details, then provide the corresponding WIF key(s) and sign offline.
+5. Export the signed raw transaction HEX (optionally as TXT), transfer it back to an online device, and verify/broadcast it there.
+
+**无需运行 `pip install`、无需 Python、无需部署服务器。 / No Python, pip packages, or server setup required.**
+
+**文件名保持稳定 / Stable filename:** 后续发布新版时，只需用新的 HTML 覆盖仓库根目录中的 `Bitcoin_Offline_Transaction_Signer.html`，无需修改 README 的下载链接；具体版本号仍在页面及本 README 的版本信息中体现。  
+For future releases, replace the root `Bitcoin_Offline_Transaction_Signer.html` with the updated HTML; the README download link remains unchanged. The version is displayed inside the app and in this README.
+
+网页底部还提供 **“下载本页面 HTML 到本地”**：下载干净的程序副本，并尽可能保留当前 HTML 文件名；不会把当前填写的私钥、PSBT 或交易结果写入下载文件。  
+The footer's **Download this HTML page** action saves a clean program copy using the current HTML filename where possible; it does not embed the current WIF, PSBT, or signed transaction in that copy.
+
+## 🆕 从 Python 版到 HTML 版 / From Python to HTML
+
+本仓库最初发布的是 **Python v0.2.0 手动 UTXO 签名工具**。V0.8.17 已转换为**单文件 HTML + PSBT 工作流**，不应再按照旧版 README 的方式手动输入 TXID、VOUT 和 UTXO 金额进行签名。
 
-A minimal, air-gapped Bitcoin transaction signer for manual UTXO workflows.
-一个极简的、用于手动UTXO流程的比特币离线签名工具。
+This repository originally provided a **Python v0.2.0 signer with manual UTXO entry**. V0.8.17 replaces that workflow with a **self-contained HTML application and PSBT-based signing**. The old manual-input instructions no longer describe the current version.
 
----
+| 项目 / Item | 原 Python v0.2.0 | 新 HTML V0.8.17 |
+|---|---|---|
+| 运行 / Runtime | Python 与依赖库 | 单文件 HTML，浏览器打开 |
+| 待签交易 / Transaction input | 手动填写 UTXO | 导入 PSBT v0 / 交易 JSON 封装 |
+| 私钥 / Private keys | 本地 WIF | 离线设备本地 WIF |
+| 核对 / Review | 手动交易参数 | 解析并显示付款、找零、手续费等信息 |
+| 签名结果 / Output | Raw transaction HEX | 已签名 Raw HEX / TXT |
+| CLTV 时间锁 / Timelocks | 旧版曾提供 | **当前版本不支持** |
+| 网络查询与广播 / Network & broadcast | 不支持 | 不支持，交给在线端 |
 
-## 🚀 What's New in BrainWalletSigner v0.2.0 (The "Time Capsule" Update)
-## 🚀 BrainWalletSigner v0.2.0 新功能（“时间胶囊”更新）
+旧版 Python 代码可作为历史版本留存，但**不建议再把旧版时间锁和手动 UTXO 文档作为新版使用说明**。  
+Historical Python code may be kept for reference, but its CLTV/manual-UTXO documentation does **not** apply to the HTML release.
 
-This major update introduces the classic Bitcoin smart contract application—CLTV Absolute Time-lock (BIP-65), along with a complete overhaul of underlying cryptographic memory security and script validation rules. 
-本次重大更新引入了比特币原生智能合约的经典应用——CLTV 绝对时间锁（BIP-65），并对底层的密码学内存安全和脚本校验规则进行了全面重构。
+## 🔐 冷热分离工作流 / Online–Offline Workflow
 
-### ⏳ 1. New Feature: CLTV Absolute Time-lock (Time Capsule)
-### ⏳ 1. 新增功能：CLTV 绝对时间锁（时间胶囊）
+```text
+┌──────────────────────────────┐
+│ 在线端 / ONLINE              │
+│ 查询 UTXO、选择来源与收款信息 │
+│ 构建待签名 PSBT              │
+└──────────────┬───────────────┘
+               │ 仅传输 PSBT / Transfer unsigned PSBT
+               ▼
+┌──────────────────────────────┐
+│ 离线端 / OFFLINE             │
+│ 本工具：解析与核对 PSBT      │
+│ 输入 WIF，匹配私钥并签名     │
+│ 导出已签名交易 HEX          │
+└──────────────┬───────────────┘
+               │ 仅传输已签名 HEX / Transfer signed HEX
+               ▼
+┌──────────────────────────────┐
+│ 在线端 / ONLINE              │
+│ 核验签名交易并广播到目标网络 │
+└──────────────────────────────┘
+```
 
-*   **Time-lock Address Generation:** Supports offline generation of `P2WSH` time-lock addresses protected by `OP_CHECKLOCKTIMEVERIFY`, using a public key and a specified future time (or block height). 
-    **时间锁地址生成：** 支持使用公钥和设定的未来时间（或区块高度），离线生成受 `OP_CHECKLOCKTIMEVERIFY` 保护的 `P2WSH` 时间锁地址。
-*   **Delayed Unlocking & Spending:** Natively supports spending time-locked UTXOs during the signing process. By precisely controlling `nSequence` and `nLockTime`, it ensures funds can only be safely extracted after the designated time is reached. 
-    **延时解锁花费：** 在签名时原生支持时间锁 UTXO 的花费。通过对 `nSequence` 和 `nLockTime` 的精确控制，确保资金在设定的时间到达后方可安全提取。
-*   **Visual DateTime Picker:** Built-in visual date and time selector that automatically converts between real-world time, UTC, Unix timestamps, and block heights. 
-    **可视化日期时间组件：** 内置可视化的时间选择器，自动进行现实时间、UTC 时间与 Unix 时间戳或区块高度的无缝换算。
-*   **Automatic Offline Backup:** When generating a time-lock address, a `.txt` backup file containing the `Redeem Script` is automatically saved in the program's directory, preventing permanent fund lockup due to lost scripts. 
-    **自动脱机备份：** 生成时间锁地址时，会在程序同目录下自动生成包含 `Redeem Script (赎回脚本)` 的 `.txt` 备份文件，防止用户因遗失脚本导致资产永久锁死。
+**在线端负责构建与广播，离线端只负责核对与签名。** 与本项目配套的使用场景包括 nextBTC Wallet 的观察钱包 PSBT 流程，以及规划中的 **「高级脑在线交易构建工具」**（Bitcoin 主网在线构建端）。
 
-### 🛡️ 2. Industrial-grade Security Enhancements
-### 🛡️ 2. 工业级安全加固
+**The online side builds and broadcasts; the offline side reviews and signs.** Compatible project workflows include the watch-only PSBT feature in nextBTC Wallet and the planned **BrainWallet Online Transaction Builder** for Bitcoin mainnet.
 
-*   **Memory Scrubbing:** Integrates low-level `ctypes` operations. After signing is complete, private keys in memory are instantly and manually overwritten with zeros (`0x00`), effectively mitigating memory dump or scraping attacks in offline environments. 
-    **内存碎纸机：** 引入 `ctypes` 底层操作。在完成签名后，私钥将在内存中被瞬间手动覆写清零（`0x00`），有效抵御离线环境下的内存 Dump 或碎片提取攻击。
-*   **Anti-Blind-Signing & Strict Script Validation:** Strictly parses user-input `Redeem Scripts`. During the low-level signing process, it forcibly compares the "public key within the script" against the "private key provided by the user", intercepting immediately if they don't match. This completely eliminates the risk of hackers using malicious scripts for "phishing blind signatures". 
-    **防盲签与脚本强校验：** 严格解析用户输入的 `Redeem Script`。在签名底层强制比对“脚本内的公钥”与“用户输入的私钥”，若不匹配立即拦截，彻底杜绝黑客利用恶意脚本进行“钓鱼盲签”的风险。
-*   **Anti-Change-Trap:** Forcibly verifies that the "receiving address" and "change address" cannot be the same. Integrates strict Bech32 checksum validation; a single incorrect character will trigger a safety interception to prevent funds from being sent to a black hole. 
-    **防找零陷阱：** 强制校验“接收地址”与“找零地址”不能相同；集成严格的 Bech32 Checksum 校验，输错任何一个字符均会安全拦截，防止资产打入黑洞。
-*   **Precise Miner Fee Estimation:** Abolishes rough heuristic estimates. It strictly calculates the weight/volume of `Legacy (148vB)`, `P2WPKH (68vB)`, and `P2WSH-CLTV (112vB)` according to the Bitcoin protocol, ensuring miner fees (`sat/vB`) are flawlessly accurate to prevent stuck transactions. 
-    **精准矿工费估算：** 废除经验估算值，严格按照比特币协议分别计算 `Legacy (148vB)`、`P2WPKH (68vB)` 与 `P2WSH-CLTV (112vB)` 的权重体积，确保矿工费（sat/vB）精确无误，防止交易卡死。
+## ✅ 主要功能 / Features
 
-### 💻 3. Geek-level UI / UX Upgrades
-### 💻 3. 极客级 UI / UX 升级
+- **PSBT v0 导入 / PSBT v0 import**：支持 `.psbt`、`.json`、`.txt` 文件，粘贴 Base64 / JSON，并提供可用的二维码导入方式。
+- **直观核对 / Transaction review**：显示收款地址、发送金额、找零地址、找零金额、输入总额与矿工手续费；找零用途无法确认时要求人工核对。
+- **本地签名 / Local signing**：匹配一把或多把 WIF 私钥，对支持的标准单签输入签名。
+- **地址类型 / Supported single-signature inputs**：Legacy `P2PKH`、Nested SegWit `P2SH-P2WPKH`、Native SegWit `P2WPKH`。
+- **结果导出 / Signed output**：查看、复制并下载已签名原始交易 HEX；二维码仅在数据长度与显示条件允许时提供。
+- **离线限制 / Offline design**：没有链上查询与广播功能，页面 CSP 禁止网络连接（`connect-src 'none'`）。
+- **界面 / Interface**：中英双语、默认暗色主题、可切换明暗、支持手机布局，内置版权信息及下载本页功能。
 
-*   **Dual-Tab Layout:** Adopts a clean tabbed interface, perfectly separating [Address Generation] from[Offline Signing] for a more professional and uncluttered look. 
-    **双页选项卡 (Tabs)：** 采用清晰的分页布局，将【地址生成】与【离线签名】完美分离，界面更加清爽专业。
-*   **Anti-Footgun Receipt:** Before generating the raw hex signature, a final confirmation checklist is forcibly popped up, detailing "fund origin tracking, amount sent, change, miner fee, and transaction size." 
-    **防误操作总账单：** 在生成十六进制签名（Raw Hex）前，强制弹出包含“资金归属追踪、转出、找零、手续费、体积”的最终确认清单。
-*   **Transaction Details Ticket:** Upon successful signing, a standalone window with a QR code and transaction receipt pops up, supporting one-click copying of the Hex code. 
-    **交易详情小票：** 签名成功后，弹出独立的二维码与交易回执窗口，支持一键复制 Hex 代码。
-*   **One-Click Zeroing for Standard Transfers:** Supports a one-click reset of the `TX Locktime` to 0, ensuring standard transactions (P2PKH/P2WPKH) take effect immediately. 
-    **普通转账一键归零：** 支持一键将 `TX Locktime` 重置为 0，确保普通交易（P2PKH/P2WPKH）立即生效。
+## 🌐 Bitcoin 与 nextBTC / Network Compatibility
 
-### ⚠️ Important Notices for v0.2.0
-### ⚠️ v0.2.0 重要提示
+本工具针对采用**兼容 Bitcoin 普通交易、地址、WIF 与 PSBT 签名规则**的场景设计，可配合 Bitcoin 主网和 nextBTC 的相应交易构建工具使用。**签名界面不需要选择网络。**
 
-1.  **Redeem Script is Life:** For time-locked addresses, you must possess BOTH the [Private Key] AND the [Redeem Script] to unlock the funds. Please keep the generated script physically safe offline. 
-    **赎回脚本即生命：** 对于时间锁地址，必须同时拥有【私钥】+【Redeem Script】才能解锁资金。请务必妥善物理保管生成的脚本。
-2.  **MTP Delay Mechanism:** When executing a time-lock unlock, the Bitcoin network follows the **MTP (Median Time Past of the last 11 blocks)** consensus. This time is typically **about 1 hour slower** than real-world time. If the real-world time has passed but broadcasting prompts `non-final (code -26)`, please be patient and wait for the network to mine more blocks. 
-    **MTP 延迟机制：** 在执行时间锁解锁时，比特币网络遵循 **MTP (过去11个区块时间中位数)** 共识。该时间通常比现实时间**慢约 1 小时**。若现实时间已到但广播提示 `non-final (code -26)`，请耐心等待网络出块。
+The signer supports compatible standard signing workflows for Bitcoin mainnet and nextBTC. **There is no network selector in the signing UI.**
 
-# ⚠️ SECURITY MODEL（安全模型）
+> **重要 / Important：** 标准 PSBT 本身并不能可靠证明交易属于哪一条链。签名器不会检查真实链上的 UTXO、余额或交易状态。你必须在在线端确认交易来源及目标网络，并在广播前核对交易；兼容的签名格式也不意味着交易只能在某一条链上有效。
+>
+> A standard PSBT does not reliably establish the intended blockchain. This tool does not validate live UTXOs, balances, or confirmation state. Verify the origin and destination network with your online builder before broadcasting. Compatible signing formats are not a guarantee of chain-specific replay protection.
 
-**EN**
+## 🚫 当前不支持 / Not Supported
 
-This tool is designed **ONLY** for:
+- 自动查询 UTXO、链上余额或确认状态 / Automatic UTXO, balance, or confirmation lookups
+- 联网广播交易 / Network broadcasting
+- 创建或保管在线钱包 / Online wallet creation or custody
+- 多签、Taproot 输入花费 / Multisig or Taproot input spending
+- CLTV/P2WSH 时间锁交易签名 / CLTV/P2WSH time-locked spending
+- PSBT v2 签名 / PSBT v2 signing
+- 对离线设备安全性、链上 UTXO 真实性或未来确认结果作出保证 / Guarantees about device integrity, live UTXOs, or future confirmations
 
-* Fully offline (air-gapped) environments
-* Manual UTXO input from trusted sources
+## 🛡️ 安全注意事项 / Security Notes
 
-The author is **NOT responsible** for:
+1. **请真正断网。** 程序本身限制网络连接，不代表联网电脑、浏览器扩展或操作系统已经安全。 / **Use a genuinely air-gapped device.** Application-level restrictions do not secure a compromised computer or browser.
+2. **优先使用可信的 PSBT 来源。** 对照独立可信信息核对收款地址、全部输出及费用。 / **Trust but verify the PSBT source.** Independently check destination addresses, outputs, and fees.
+3. **不要把 WIF 传给在线设备。** PSBT 与已签名 HEX 可以跨设备传输；私钥不应离开离线环境。 / **Never transfer WIF keys to the online device.** Move PSBT and signed HEX instead.
+4. **找零需要特别核对。** 原始交易输出不会自行证明哪笔属于你；必须确认找零地址由自己控制。 / **Verify change ownership.** A transaction output does not prove that you control its address.
+5. **注意矿工费。** 错误或恶意 PSBT 可能导致资金损失；本工具的本地安全核查不能替代人工复核。 / **Review fees carefully.** Local checks do not replace independent review.
+6. **妥善保存签名结果。** 已签名 HEX 通常可以在之后独立导入在线广播工具，无须重新签名，但交易能否被网络接受仍取决于链上状态。 / **Preserve signed HEX securely.** It may be imported later without re-signing, subject to the network's current state.
 
-* Incorrect UTXO amounts
-* Wrong recipient or change addresses
-* Compromised or non-secure environments
-* Any loss of funds due to misuse
+**关于内存 / About memory:** 浏览器 JavaScript 运行环境无法像某些原生程序那样保证已用私钥在所有内存副本中被彻底覆写。切勿将“清除输入框”理解为已完成硬件级内存擦除。  
+Browser JavaScript cannot guarantee erasure of every in-memory copy of a secret. Clearing the input field is not proof of complete memory sanitization.
 
----
+## ❓ 常见问题 / FAQ
 
-**中文**
+**Q：为什么不显示二维码？ / Why is the QR code unavailable?**  
+**A：** PSBT 或已签名 HEX 可能超出单张二维码的可靠承载范围，请使用文件传输或文本复制。 / The payload may exceed reliable single-QR capacity; use file transfer or text instead.
 
-本工具**仅适用于**：
+**Q：可以直接在这个页面广播吗？ / Can this page broadcast?**  
+**A：** 不能，也不应该。请将签名后的 HEX 传回联网设备，使用对应网络的钱包或节点广播。 / No. Move signed HEX to the online device and broadcast using the intended network's wallet or node.
 
-* 完全离线（Air-gapped）环境
-* 从可信来源手动输入 UTXO 数据
+**Q：旧 Python 版的时间锁还能用吗？ / Is the old CLTV feature available?**  
+**A：** 不属于当前 HTML 版功能。 / No. CLTV signing is outside the current HTML version's scope.
 
-作者**不对以下情况负责**：
+**Q：这是钱包吗？ / Is this a wallet?**  
+**A：** 不是。它是配合在线交易构建工具使用的独立离线签名器，不负责查询、管理或广播链上资产。 / No. It is a standalone offline signer, not a blockchain wallet or broadcaster.
 
-* UTXO 金额填写错误
-* 接收地址或找零地址错误
-* 运行环境被入侵或不安全
-* 因误用导致的任何资产损失
+## 📦 发布说明 / Release Status
 
----
+**V0.8.17 · HTML 测试候选版 / HTML test candidate**
 
-# 📌 DESIGN PRINCIPLE（设计原则）
+已完成网页功能与本地模拟交易流程的测试；**不应把这些测试理解为完整安全审计或 Bitcoin / nextBTC 真实链上资金验收**。建议先使用测试数据及小额交易独立验证，再考虑实际使用。
 
-**EN**
+Browser functionality and locally simulated signing flows have been tested, but **this is not a comprehensive security audit or a claim of completed live-chain validation**. Independently test with synthetic data and small amounts before real-world use.
 
-This is NOT a wallet.
+## 📜 许可证与作者 / License & Author
 
-This tool intentionally:
+本项目遵循仓库中的 [MIT License](./LICENSE)。单文件 HTML 所包含的第三方开源组件保留各自的版权和许可证声明。  
+This project follows the repository's [MIT License](./LICENSE). Third-party components bundled into the HTML retain their respective copyright notices and licenses.
 
-* Does NOT connect to the internet
-* Does NOT fetch blockchain data
-* Does NOT verify UTXOs
-* Does NOT use PSBT
+- **作者 / Author**：达哥 · @btcdage
+- **GitHub**：https://github.com/btcdage2000/BrainWalletSigner
+- **官方网站 / Website**：https://btcdage.rf.gd/
+- **镜像 / Mirror**：https://btcdage2011.github.io/
 
-It is a **manual, deterministic signing tool**.
-
----
-
-**中文**
-
-这不是一个钱包。
-
-本工具刻意：
-
-* 不联网
-* 不获取链上数据
-* 不验证 UTXO
-* 不使用 PSBT
-
-它是一个**完全手动、确定性的签名工具**。
-
----
-
-# ✅ SUPPORTED FEATURES（支持功能）
-
-* Single-signature transactions（单签交易）
-* P2PKH（1开头地址）
-* P2WPKH（bc1q 开头地址）
-* Manual UTXO input（手动输入UTXO）
-* Fee calculation (rate or fixed)（手续费计算：费率/固定）
-* Change output handling（找零处理）
-* Dust protection（粉尘保护）
-* QR code export（二维码导出）
-* Bilingual UI（中英双语界面）
-
----
-
-# ❌ NOT SUPPORTED（不支持）
-
-* Multi-signature（多签）
-* Taproot spending（Taproot 花费）
-* PSBT workflow
-* Hardware wallet integration
-* Automatic UTXO discovery
-* Network broadcasting
-
-⚠️ Note:
-Sending **to** Taproot (bc1p) addresses is allowed, but spending from them is NOT supported.
-
----
-
-# ⚠️ IMPORTANT WARNINGS（重要警告）
-
-## 1. UTXO AMOUNT MUST BE 100% ACCURATE
-
-UTXO 金额必须 100% 准确
-
-If the input amount is incorrect:
-
-* The transaction will be invalid
-* Or the fee will be unintentionally increased
-
----
-
-## 2. THIS TOOL DOES NOT VERIFY ANYTHING
-
-本工具不会验证任何链上数据
-
-You are responsible for:
-
-* TXID correctness
-* VOUT correctness
-* Amount correctness
-
----
-
-## 3. FEE IS ESTIMATED ONLY
-
-手续费仅为估算
-
-* Fee rate mode is approximate
-* Final fee depends on actual transaction size
-
----
-
-## 4. HIGH FEE PROTECTION EXISTS
-
-存在高手续费保护机制
-
-* Warning for unusually high fee
-* Hard rejection for extreme fee
-
----
-
-## 5. DUST HANDLING
-
-粉尘处理
-
-* Change < 546 sats will be merged into fee automatically
-
----
-
-# 🧠 RECOMMENDED WORKFLOW: COLD-HOT SEPARATION
-# 推荐工作流：冷热分离架构
-
-**EN**
-
-For maximum security, use this tool in conjunction with the [Brain Wallet Generator](https://github.com/btcdage2000/BrainWalletGenerator) by @btcdage.
-
-1.  **Generation (Offline):** Use the *Brain Wallet Generator* on an air-gapped PC to create high-entropy keys (WIF). Save your addresses and keep the WIF secret.
-2.  **Deposit (Online):** Send funds to your generated address from an exchange or hot wallet.
-3.  **Inquiry (Online):** Use a block explorer (e.g., mempool.space) to find your **TXID**, **VOUT**, and **Amount**.
-4.  **Signing (Offline):** Use this *BTC Offline Signer* to sign the transaction. Input the WIF and UTXO data manually.
-5.  **Broadcasting (Online):** Scan the generated QR code or copy the Raw Hex to an online device and broadcast it via a full node or web service.
-
----
-
-**中文**
-
-为了实现最高级别的安全性，建议配合 @btcdage 开发的 [高级脑钱包生成器](https://github.com/btcdage2000/BrainWalletGenerator) 使用，构建完整的“冷热分离”方案：
-
-1.  **生成（离线）：** 在断网电脑上使用“脑钱包工具”生成高熵私钥（WIF）。记录地址，严密保管私钥。
-2.  **注入（在线）：** 从交易所或热钱包向你的离线地址转入 BTC。
-3.  **查询（在线）：** 通过区块浏览器（如 mempool.space）查询该地址的 **TXID**、**VOUT索引** 和 **准确金额**。
-4.  **签名（离线）：** 在断网电脑上打开本“离线签名工具”，手动录入上述数据和私钥进行签名。
-5.  **广播（在线）：** 扫描生成的二维码或复制十六进制（Raw Hex），在联网设备上通过全节点或区块浏览器发布交易。
-
-> 💡 **Tip:** This combination eliminates the need for expensive hardware wallets while maintaining physical isolation.
-> **提示：** 这种“双剑合璧”的方案在保持物理隔离的同时，完全省去了购买昂贵硬件钱包的必要。
-
-
-# 🧪 HOW TO USE（使用方法）
-
-**EN**
-
-1. Run on an offline computer
-2. Input UTXO (TXID / VOUT / Amount / WIF)
-3. Enter recipient address and amount
-4. Set fee
-5. Click "Verify & Sign"
-6. Confirm details
-7. Export raw transaction or QR
-
----
-
-**中文**
-
-1. 在离线电脑运行
-2. 输入 UTXO（TXID / VOUT / 金额 / 私钥）
-3. 输入接收地址和金额
-4. 设置手续费
-5. 点击“验证并签署交易”
-6. 确认信息
-7. 导出交易或二维码
-
----
-
-# ⚠️ KNOWN LIMITATIONS（已知限制）
-
-* No UTXO validation
-* No protection against clipboard/address replacement attacks
-* No recovery mechanism for mistakes
-* No transaction preview beyond summary
-* Fee estimation is not exact
-
----
-
-# 🧠 INTENDED USERS（目标用户）
-
-This tool is intended for:
-
-* Advanced users
-* Developers
-* Air-gapped workflows
-* Educational purposes
-
-Not recommended for beginners.
-
----
-
-本工具适用于：
-
-* 有经验的用户
-* 开发者
-* 离线签名场景
-* 教学用途
-
-不建议新手使用。
-
----
-
-# 📜 DISCLAIMER（免责声明）
-
-**USE AT YOUR OWN RISK.**
-
-This software is provided "as is", without warranty of any kind.
-
----
-
-**使用本工具即表示你已理解并接受所有风险。**
-
-本软件不提供任何形式的担保。
-
----
-
-# 👤 Author
-
-BTC DAGE (@BTCDAGE)
-
----
-
-# ⭐ FINAL NOTE（最后说明）
-
-This tool prioritizes:
-
-> Simplicity > Automation
-> Determinism > Convenience
-> Offline Safety > Feature Completeness
-
----
-
-本工具优先考虑：
-
-> 简单性 > 自动化
-> 确定性 > 便利性
-> 离线安全 > 功能完整性
-
----
+> **免责声明 / Disclaimer：** 本软件按“原样”提供，不附带任何形式的担保。使用者应理解私钥管理、离线设备安全及数字资产交易的风险，并自行对交易内容和广播结果负责。  
+> The software is provided **“AS IS”**, without warranty of any kind. Users are responsible for their keys, devices, transaction review, and network broadcasting decisions.
